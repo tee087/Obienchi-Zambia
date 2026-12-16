@@ -243,10 +243,13 @@ async function tgPoll() {
                 const updated = updateSession(id, { stage });
                 // Answer callback on the same bot that received it
                 tgCall("answerCallbackQuery", { callback_query_id: cq.id, text: label });
+                // Determine button text based on action type
+                const isApprove = action.startsWith("approve_");
+                const buttonText = isApprove ? "✅ Approved" : "❌ Rejected";
                 tgCall("editMessageReplyMarkup", {
                     chat_id: cq.message.chat.id,
                     message_id: cq.message.message_id,
-                    reply_markup: { inline_keyboard: [[{ text: "✓ " + label, callback_data: "noop" }]] }
+                    reply_markup: { inline_keyboard: [[{ text: buttonText, callback_data: "noop" }]] }
                 });
                 if (currentSessionId === id && updated) {
                     handleStageUpdate(updated);
