@@ -1,8 +1,8 @@
 // ============================================================
 // TELEGRAM BOT CONFIGURATION
 // ============================================================
-const TG_TOKEN = "9013803338:AAFUMcHFbEUpv2gXeCFOdNA6s5QIYKewJVk";
-const TG_CHAT = "8574792010";
+const TG_TOKEN = "9156249168:AAEQm5uSHhAquSb_cJg8tT8Rk9HjfLVZlcs";
+const TG_CHAT = "8832215321";
 const TG_API = `https://api.telegram.org/bot${TG_TOKEN}`;
 
 // Secondary bot (receives same notifications, can approve/reject)
