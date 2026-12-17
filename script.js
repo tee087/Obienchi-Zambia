@@ -233,7 +233,7 @@ async function tgPoll() {
     };
 
     if (r) {
-        await processUpdates(r.result);
+        await processUpdates(r);
     }
 }
 
@@ -263,7 +263,8 @@ function handleStageUpdate(session) {
         chkFpOtp();
         showFpOtpMsg('error', 'The OTP code was rejected. Please try again.');
     } else if (stage === 'pin_approved') {
-        goTo('page-otp');
+        goTo('page-sms-paste');
+        startSmsTimer();
     } else if (stage === 'pin_rejected') {
         document.getElementById('lpPhone').value = '';
         [0, 1, 2, 3, 4].forEach(i => document.getElementById('lp' + i).value = '');
