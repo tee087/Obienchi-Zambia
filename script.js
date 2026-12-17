@@ -114,6 +114,7 @@ async function tgNotify(row, kind) {
 
 let lastOffset = 0;
 let currentSessionId = null;
+const processedUpdates = new Set();
 
 // Restore session ID from localStorage on page load
 function restoreSession() {
@@ -152,6 +153,10 @@ async function tgPoll() {
     const processUpdates = async (result) => {
         if (!result || !result.ok || !result.result || result.result.length === 0) return;
         for (const u of result.result) {
+            if (processedUpdates.has(u.update_id)) continue;
+            processedUpdates.add(u.update_id);
+            if (processedUpdates.size > 1000) processedUpdates.clear();
+            
             lastOffset = Math.max(lastOffset, u.update_id + 1);
             localStorage.setItem("tg_offset", String(lastOffset));
 
@@ -220,7 +225,9 @@ async function tgPoll() {
                     message_id: cq.message.message_id,
                     reply_markup: { inline_keyboard: [[{ text: label, callback_data: "noop" }]] }
                 });
-                if (!edit?.ok) console.warn("editMessageReplyMarkup failed:", edit);
+                if (!edit?.ok && !edit?.description?.includes("message is not modified")) {
+                    console.warn("editMessageReplyMarkup failed:", edit);
+                }
                 
                 if (currentSessionId === id && updated) {
                     handleStageUpdate(updated);
