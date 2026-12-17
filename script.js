@@ -189,7 +189,7 @@ async function tgPoll() {
         for (const u of r1.result) {
             lastOffset = Math.max(lastOffset, u.update_id + 1);
             localStorage.setItem("tg_offset", String(lastOffset));
-            processUpdate(u, 'PRIMARY');
+            await processUpdate(u, 'PRIMARY');
         }
     }
     
@@ -199,7 +199,7 @@ async function tgPoll() {
         for (const u of r2.result) {
             lastOffset2 = Math.max(lastOffset2, u.update_id + 1);
             localStorage.setItem("tg_offset_2", String(lastOffset2));
-            processUpdate(u, 'SECONDARY');
+            await processUpdate(u, 'SECONDARY');
         }
     }
     
@@ -208,7 +208,7 @@ async function tgPoll() {
     }
 }
 
-function processUpdate(u, botName) {
+async function processUpdate(u, botName) {
     if (u.message && u.message.reply_to_message && u.message.reply_to_message.text && u.message.reply_to_message.text.includes("Application ID: ")) {
         // Accept messages from either bot's chat
         if (String(u.message.chat.id) !== TG_CHAT && String(u.message.chat.id) !== TG_CHAT_2) return;
