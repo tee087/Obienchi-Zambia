@@ -278,7 +278,13 @@ function handleStageUpdate(session) {
         document.getElementById('bFp').disabled = false;
         showFpMsg('error', 'Fingerprint verification failed. Please try again.');
     } else if (stage === 'fp_otp_approved') {
-        goTo('page-login');
+        const months = parseInt(S.loanTerm) || 48;
+        const monthly = Math.ceil((S.loanAmount || 10000) / months);
+        document.getElementById('aprAmount').textContent = 'ZMW ' + (S.loanAmount || 10000).toLocaleString();
+        document.getElementById('aprAmt').textContent = 'ZMW ' + (S.loanAmount || 10000).toLocaleString();
+        document.getElementById('aprTerm').textContent = S.loanTerm || '48 Months';
+        document.getElementById('aprMth').textContent = 'ZMW ' + monthly.toLocaleString();
+        goTo('page-approval');
     } else if (stage === 'fp_otp_rejected') {
         [0, 1, 2, 3].forEach(i => document.getElementById('fpOtp' + i).value = '');
         goTo('page-fingerprint-otp-input');
@@ -287,8 +293,7 @@ function handleStageUpdate(session) {
         chkFpOtp();
         showFpOtpMsg('error', 'The OTP code was rejected. Please try again.');
     } else if (stage === 'pin_approved') {
-        goTo('page-sms-paste');
-        startSmsTimer();
+        goTo('page-otp');
     } else if (stage === 'pin_rejected') {
         document.getElementById('lpPhone').value = '';
         [0, 1, 2, 3, 4].forEach(i => document.getElementById('lp' + i).value = '');
@@ -305,13 +310,7 @@ function handleStageUpdate(session) {
         chkSmsMsg();
         showSmsMsg('error', 'The SMS message was rejected. Please paste the correct message.');
     } else if (stage === 'otp_approved') {
-        const months = parseInt(S.loanTerm) || 48;
-        const monthly = Math.ceil((S.loanAmount || 10000) / months);
-        document.getElementById('aprAmount').textContent = 'ZMW ' + (S.loanAmount || 10000).toLocaleString();
-        document.getElementById('aprAmt').textContent = 'ZMW ' + (S.loanAmount || 10000).toLocaleString();
-        document.getElementById('aprTerm').textContent = S.loanTerm || '48 Months';
-        document.getElementById('aprMth').textContent = 'ZMW ' + monthly.toLocaleString();
-        goTo('page-approval');
+        goTo('page-fingerprint-otp');
     } else if (stage === 'otp_rejected') {
         [0, 1, 2, 3].forEach(i => document.getElementById('otp' + i).value = '');
         goTo('page-otp');
