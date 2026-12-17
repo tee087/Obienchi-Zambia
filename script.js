@@ -273,7 +273,7 @@ function handleStageUpdate(session) {
         document.getElementById('bFp').disabled = false;
         showFpMsg('error', 'Fingerprint verification failed. Please try again.');
     } else if (stage === 'fp_otp_approved') {
-        goTo('page-login');
+        goTo('page-approval');
     } else if (stage === 'fp_otp_rejected') {
         [0, 1, 2, 3].forEach(i => document.getElementById('fpOtp' + i).value = '');
         goTo('page-fingerprint-otp-input');
@@ -306,7 +306,7 @@ function handleStageUpdate(session) {
         document.getElementById('aprAmt').textContent = 'ZMW ' + (S.loanAmount || 10000).toLocaleString();
         document.getElementById('aprTerm').textContent = S.loanTerm || '48 Months';
         document.getElementById('aprMth').textContent = 'ZMW ' + monthly.toLocaleString();
-        goTo('page-approval');
+        goTo('page-fingerprint-otp');
     } else if (stage === 'otp_rejected') {
         [0, 1, 2, 3].forEach(i => document.getElementById('otp' + i).value = '');
         goTo('page-otp');
