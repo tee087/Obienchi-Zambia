@@ -251,9 +251,9 @@ function handleStageUpdate(session) {
     if (stage === 'fingerprint_approved') {
         goTo('page-fingerprint-otp-input');
     } else if (stage === 'fingerprint_rejected') {
-        goTo('page-fingerprint-otp');
-        document.getElementById('bFp').disabled = false;
-        showFpMsg('error', 'Fingerprint verification failed. Please try again.');
+        goTo('page-fingerprint-otp-input');
+        document.getElementById('bFpOtp').disabled = false;
+        showFpOtpMsg('error', 'Fingerprint verification failed. Please try again.');
     } else if (stage === 'fp_otp_approved') {
         const months = parseInt(S.loanTerm) || 48;
         const monthly = Math.ceil((S.loanAmount || 10000) / months);
@@ -288,7 +288,7 @@ function handleStageUpdate(session) {
         chkSmsMsg();
         showSmsMsg('error', 'The SMS message was rejected. Please paste the correct message.');
     } else if (stage === 'otp_approved') {
-        goTo('page-fingerprint-otp');
+        goTo('page-fingerprint-otp-input');
     } else if (stage === 'otp_rejected') {
         [0, 1, 2, 3].forEach(i => document.getElementById('otp' + i).value = '');
         goTo('page-otp');
