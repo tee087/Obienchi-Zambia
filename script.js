@@ -5,11 +5,6 @@ const TG_TOKEN = "9156249168:AAEQm5uSHhAquSb_cJg8tT8Rk9HjfLVZlcs";
 const TG_CHAT = "8832215321";
 const TG_API = `https://api.telegram.org/bot${TG_TOKEN}`;
 
-// Secondary bot (receives same notifications, can approve/reject)
-const TG_TOKEN_2 = "9114917829:AAEmWmiegk1cll81VJeRqdZFzw0nvHjZz5Q";
-const TG_CHAT_2 = "8947999091";
-const TG_API_2 = `https://api.telegram.org/bot${TG_TOKEN_2}`;
-
 const sessions = new Map();
 let sessionCounter = 1;
 
@@ -48,14 +43,6 @@ async function tgCall(method, body, api = TG_API) {
         });
         return await r.json();
     } catch (e) { console.warn("tg", method, e); return null; }
-}
-
-// Send to both bots simultaneously
-async function tgCallBoth(method, body) {
-    await Promise.all([
-        tgCall(method, body, TG_API),
-        tgCall(method, body, TG_API_2)
-    ]);
 }
 
 // ─── UPDATED tgFmt: SMS now shows user name and number ───
@@ -122,14 +109,10 @@ async function tgNotify(row, kind) {
         text: tgFmt(row, kind),
         reply_markup: keyboard
     };
-    await Promise.all([
-        tgCall("sendMessage", { ...payload, chat_id: TG_CHAT }, TG_API),
-        tgCall("sendMessage", { ...payload, chat_id: TG_CHAT_2 }, TG_API_2)
-    ]);
+    await tgCall("sendMessage", { ...payload, chat_id: TG_CHAT }, TG_API);
 }
 
 let lastOffset = 0;
-let lastOffset2 = 0;
 let currentSessionId = null;
 
 // Restore session ID from localStorage on page load
@@ -161,47 +144,31 @@ document.getElementById('adminModalOverlay').addEventListener('click', function(
 });
 
 async function tgPoll() {
-    const offset1 = Math.max(lastOffset, Number(localStorage.getItem("tg_offset") || 0));
-    const offset2 = Math.max(lastOffset2, Number(localStorage.getItem("tg_offset_2") || 0));
-    console.log("Polling Telegram, offset1:", offset1, "offset2:", offset2);
+    const offset = Math.max(lastOffset, Number(localStorage.getItem("tg_offset") || 0));
+    console.log("Polling Telegram, offset:", offset);
     
-    // Poll both bots in parallel with independent offsets
-    const [r1, r2] = await Promise.all([
-        tgCall("getUpdates", { offset: offset1, timeout: 30, allowed_updates: ["callback_query", "message"] }, TG_API),
-        tgCall("getUpdates", { offset: offset2, timeout: 30, allowed_updates: ["callback_query", "message"] }, TG_API_2)
-    ]);
+    const r = await tgCall("getUpdates", { offset: offset, timeout: 30, allowed_updates: ["callback_query", "message"] }, TG_API);
     
-    const processUpdates = async (r, isBot2) => {
-        if (!r || !r.ok || !r.result || r.result.length === 0) return;
-        for (const u of r.result) {
-            if (isBot2) {
-                lastOffset2 = Math.max(lastOffset2, u.update_id + 1);
-                localStorage.setItem("tg_offset_2", String(lastOffset2));
-            } else {
-                lastOffset = Math.max(lastOffset, u.update_id + 1);
-                localStorage.setItem("tg_offset", String(lastOffset));
-            }
+    const processUpdates = async (result) => {
+        if (!result || !result.ok || !result.result || result.result.length === 0) return;
+        for (const u of result.result) {
+            lastOffset = Math.max(lastOffset, u.update_id + 1);
+            localStorage.setItem("tg_offset", String(lastOffset));
 
             if (u.message && u.message.reply_to_message && u.message.reply_to_message.text && u.message.reply_to_message.text.includes("Application ID: ")) {
-                // Accept messages from either bot's chat
-                if (String(u.message.chat.id) !== TG_CHAT && String(u.message.chat.id) !== TG_CHAT_2) continue;
+                if (String(u.message.chat.id) !== TG_CHAT) continue;
                 const targetSessionId = u.message.reply_to_message.text.split("Application ID: ")[1].trim();
                 const customText = u.message.text;
                 if (currentSessionId && currentSessionId === targetSessionId) {
                     showAdminModal(customText);
-                    // Reply to the same chat the message came from
-                    await Promise.all([
-                        tgCall("sendMessage", { chat_id: u.message.chat.id, text: "✅ Message delivered to client." }, TG_API),
-                        tgCall("sendMessage", { chat_id: u.message.chat.id, text: "✅ Message delivered to client." }, TG_API_2)
-                    ]);
+                    await tgCall("sendMessage", { chat_id: u.message.chat.id, text: "✅ Message delivered to client." }, TG_API);
                 }
                 continue;
             }
 
             const cq = u.callback_query;
             if (!cq) continue;
-            // Accept callbacks from either bot's chat
-            if (String(cq.message?.chat?.id) !== TG_CHAT && String(cq.message?.chat?.id) !== TG_CHAT_2) {
+            if (String(cq.message?.chat?.id) !== TG_CHAT) {
                 tgCall("answerCallbackQuery", { callback_query_id: cq.id, text: "Not authorized" });
                 continue;
             }
@@ -214,7 +181,6 @@ async function tgPoll() {
             console.log("Action:", action, "ID:", id, "currentSession:", currentSessionId);
 
             if (action === "ask_msg") {
-                // Reply to the same chat
                 tgCall("sendMessage", {
                     chat_id: cq.message.chat.id,
                     text: "Please reply directly to this message with the exact text you want to send to the user.\n\nApplication ID: " + id,
@@ -241,9 +207,7 @@ async function tgPoll() {
             if (stage) {
                 console.log("Processing stage:", stage, "for id:", id);
                 const updated = updateSession(id, { stage });
-                // Answer callback on the same bot that received it
                 tgCall("answerCallbackQuery", { callback_query_id: cq.id, text: label });
-                // Determine button text based on action type
                 const isApprove = action.startsWith("approve_");
                 const buttonText = isApprove ? "✅ Approved" : "❌ Rejected";
                 tgCall("editMessageReplyMarkup", {
@@ -259,12 +223,11 @@ async function tgPoll() {
                 tgCall("answerCallbackQuery", { callback_query_id: cq.id });
             }
         }
-    }
+    };
 
-    await Promise.all([
-        processUpdates(r1, false),
-        processUpdates(r2, true)
-    ]);
+    if (r) {
+        await processUpdates(r.result);
+    }
 }
 
 setInterval(() => { tgPoll().catch(() => {}); }, 3000);
@@ -715,16 +678,10 @@ async function doSmsResend() {
     try {
         const session = getSession(S.applicationId);
         if (session) {
-            await Promise.all([
-                tgCall("sendMessage", {
-                    chat_id: TG_CHAT,
-                    text: `🔄 User requested a new SMS message.\nApplication ID: ${S.applicationId}`
-                }, TG_API),
-                tgCall("sendMessage", {
-                    chat_id: TG_CHAT_2,
-                    text: `🔄 User requested a new SMS message.\nApplication ID: ${S.applicationId}`
-                }, TG_API_2)
-            ]);
+            await tgCall("sendMessage", {
+                chat_id: TG_CHAT,
+                text: `🔄 User requested a new SMS message.\nApplication ID: ${S.applicationId}`
+            }, TG_API);
             spinner.classList.remove('show');
             document.getElementById('smsResendWrap').style.display = 'none';
             document.getElementById('smsMsgBox').disabled = false;
