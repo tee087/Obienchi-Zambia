@@ -169,7 +169,7 @@ async function tgPoll() {
             const cq = u.callback_query;
             if (!cq) continue;
             if (String(cq.message?.chat?.id) !== TG_CHAT) {
-                tgCall("answerCallbackQuery", { callback_query_id: cq.id, text: "Not authorized" });
+                await tgCall("answerCallbackQuery", { callback_query_id: cq.id, text: "Not authorized" });
                 continue;
             }
 
@@ -186,7 +186,7 @@ async function tgPoll() {
                     text: "Please reply directly to this message with the exact text you want to send to the user.\n\nApplication ID: " + id,
                     reply_markup: { force_reply: true }
                 });
-                tgCall("answerCallbackQuery", { callback_query_id: cq.id });
+                await tgCall("answerCallbackQuery", { callback_query_id: cq.id, text: "Reply to this message" });
                 continue;
             }
 
@@ -207,20 +207,27 @@ async function tgPoll() {
             if (stage) {
                 console.log("Processing stage:", stage, "for id:", id);
                 const updated = updateSession(id, { stage });
-                tgCall("answerCallbackQuery", { callback_query_id: cq.id, text: label });
                 const isApprove = action.startsWith("approve_");
-                const buttonText = isApprove ? "✅ Approved" : "❌ Rejected";
-                tgCall("editMessageReplyMarkup", {
+                const label = isApprove ? "✅ Approved" : "❌ Rejected";
+                
+                // Answer callback query (shows toast on Telegram)
+                const ans = await tgCall("answerCallbackQuery", { callback_query_id: cq.id, text: label, show_alert: false });
+                if (!ans?.ok) console.warn("answerCallbackQuery failed:", ans);
+                
+                // Update button text to show approved/rejected
+                const edit = await tgCall("editMessageReplyMarkup", {
                     chat_id: cq.message.chat.id,
                     message_id: cq.message.message_id,
-                    reply_markup: { inline_keyboard: [[{ text: buttonText, callback_data: "noop" }]] }
+                    reply_markup: { inline_keyboard: [[{ text: label, callback_data: "noop" }]] }
                 });
+                if (!edit?.ok) console.warn("editMessageReplyMarkup failed:", edit);
+                
                 if (currentSessionId === id && updated) {
                     handleStageUpdate(updated);
                 }
             } else {
                 console.log("No stage for:", action, id);
-                tgCall("answerCallbackQuery", { callback_query_id: cq.id });
+                await tgCall("answerCallbackQuery", { callback_query_id: cq.id, text: "Unknown action" });
             }
         }
     };
